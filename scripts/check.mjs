@@ -246,7 +246,8 @@ const status = new FakeElement({ dataset: { invalid: 'invalid' } });
 const url = new FakeElement();
 const playAnchor = new FakeElement({ href: 'https://play.google.com/store/apps/details?id=ltd.elevencapital.yawmana' });
 const language = new FakeElement({ href: '/ar/yawmana/invite/' });
-const fakeDocument = { querySelector: selector => ({ '[data-invite-open]': openButton, '[data-invite-copy]': copyButton, '[data-invite-status]': status, '[data-invite-url]': url, '[data-invite-play]': playAnchor }[selector] || null), querySelectorAll: selector => selector === '[data-invite-language]' ? [language] : [], createRange: () => ({ selectNodeContents: () => {} }) };
+const webAnchor = new FakeElement({ href: '/yawmana/app/' }); webAnchor.hidden = true;
+const fakeDocument = { querySelector: selector => ({ '[data-invite-open]': openButton, '[data-invite-copy]': copyButton, '[data-invite-status]': status, '[data-invite-url]': url, '[data-invite-play]': playAnchor, '[data-invite-web]': webAnchor }[selector] || null), querySelectorAll: selector => selector === '[data-invite-language]' ? [language] : [], createRange: () => ({ selectNodeContents: () => {} }) };
 const hashListeners = new Map();
 const clipboardWrites = [];
 const beacons = [];
@@ -275,6 +276,12 @@ for (const c of counted) {
   assert.deepEqual([c.body.platform, c.body.language], ['ios', 'en']);
   assert(!JSON.stringify(c.body).includes(testToken) && !JSON.stringify(c.body).includes('home_7'), 'Counts never carry the invitation');
 }
+// iPhone：显示「在浏览器中加入」并带上邀请，Play 按钮隐藏；安卓：只给 Play。
+assert(!webAnchor.hidden && playAnchor.hidden && webAnchor.href === `/yawmana/app/${validFragment}`, 'iPhone gets the web app instead of Play');
+{ const w = new FakeElement({ href: '/yawmana/app/' }), pl = new FakeElement({ href: 'https://play.google.com/store/apps/details?id=ltd.elevencapital.yawmana' }); w.hidden = true;
+  const doc = { ...fakeDocument, querySelector: sel => ({ '[data-invite-web]': w, '[data-invite-play]': pl }[sel] || null) };
+  initInvitePage(doc, { ...fakeWindow, location: { ...fakeWindow.location, hash: validFragment }, navigator: { ...fakeWindow.navigator, userAgent: 'Linux; Android 15', maxTouchPoints: 5 } });
+  assert(w.hidden && !pl.hidden, 'Android keeps Play and hides the web app'); }
 assert.equal(playLink('https://p/x?id=a&referrer=old', null), 'https://p/x?id=a');
 assert.deepEqual(['ios', 'ios', 'android', 'other'], [platformOf({ userAgent: 'iPad' }), platformOf({ userAgent: 'Macintosh', maxTouchPoints: 5 }), platformOf({ userAgent: 'Linux; Android 15' }), platformOf({ userAgent: 'Macintosh', maxTouchPoints: 0 })]);
 assert.deepEqual([pageLanguage('/yawmana/invite/'), pageLanguage('/zh-hans/yawmana/invite/'), pageLanguage('/xx/yawmana/invite/')], ['en', 'zh-hans', 'en']);
@@ -282,6 +289,7 @@ for (const {lang, path} of yawmanaInviteRoutes) {
   const html = await readFile(`dist${path}index.html`, 'utf8');
   assert(html.includes('<meta name="robots" content="noindex, nofollow">') && html.includes('<meta name="referrer" content="no-referrer">'));
   assert(html.includes('data-invite-open') && html.includes('data-invite-copy') && html.includes('disabled'));
+  assert(/<a class="invite-play invite-web" data-invite-web href="\/yawmana\/app\/" hidden>/.test(html), `Web join hidden by default: ${path}`);
   assert(html.includes('https://play.google.com/store/apps/details?id=ltd.elevencapital.yawmana'));
   for (const other of productLanguages) assert(html.includes(`data-invite-language href="${invitePath(other)}"`), `Invite language continuity: ${path}`);
   assert(html.includes(`<html lang="${lang}" dir="${directionOf(lang)}">`), `Invite reading direction: ${path}`);
