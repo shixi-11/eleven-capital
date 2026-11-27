@@ -41,11 +41,18 @@ export function countEvent(event, win = window) {
   } catch { /* counting never blocks the page */ }
 }
 
+/** The web app takes the same fragment; it removes it from the address bar as soon as it reads it. */
+export function webJoinLink(invite) {
+  return `/yawmana/app/#family=${invite.family}&token=${invite.token}`;
+}
+
 export function initInvitePage(doc = document, win = window) {
   const open = doc.querySelector('[data-invite-open]');
   const copy = doc.querySelector('[data-invite-copy]');
   const status = doc.querySelector('[data-invite-status]');
   const play = doc.querySelector('[data-invite-play]');
+  const web = doc.querySelector('[data-invite-web]');
+  const platform = platformOf(win.navigator);
   const fragment = () => parseInviteFragment(win.location.hash);
 
   const update = () => {
@@ -56,6 +63,9 @@ export function initInvitePage(doc = document, win = window) {
     }
     if (copy) copy.disabled = !valid;
     if (play) play.href = playLink(play.getAttribute('href'), invite);
+    // Without Android, the web app is the way in; on iPhone it replaces the Play button.
+    if (web) { web.hidden = !valid || platform === 'android'; if (valid) web.href = webJoinLink(invite); }
+    if (play && platform === 'ios') play.hidden = valid;
     const displayed = valid ? `${win.location.origin}${win.location.pathname}${win.location.hash}` : '';
     const url = doc.querySelector('[data-invite-url]');
     if (url) url.textContent = displayed;
