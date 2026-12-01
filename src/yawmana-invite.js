@@ -65,7 +65,8 @@ export function initInvitePage(doc = document, win = window) {
     if (play) play.href = playLink(play.getAttribute('href'), invite);
     // Without Android, the web app is the way in; on iPhone it replaces the Play button.
     if (web) { web.hidden = !valid || platform === 'android'; if (valid) web.href = webJoinLink(invite); }
-    if (play && platform === 'ios') play.hidden = valid;
+    // 只有页面上有网页版按钮时，iPhone 才隐藏 Play（否则 iPhone 用户无处可去）。
+    if (play && web && platform === 'ios') play.hidden = valid;
     const displayed = valid ? `${win.location.origin}${win.location.pathname}${win.location.hash}` : '';
     const url = doc.querySelector('[data-invite-url]');
     if (url) url.textContent = displayed;

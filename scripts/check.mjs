@@ -1,10 +1,11 @@
-import { yawmanaRoutes, yawmanaInviteRoutes, yawmanaTodayRoutes, todayPath, todayPlayUrl, todayCopy, yawmanaLanguages, yawmanaCopy, directionOf, productPath, invitePath, productSections, policySections, policies } from './yawmana.mjs';
+import { yawmanaRoutes, yawmanaInviteRoutes, yawmanaTodayRoutes, todayPath, todayPlayUrl, todayCopy, yawmanaLanguages, yawmanaCopy, directionOf, productPath, invitePath, productSections, policySections, policies , webAppBuilt } from './yawmana.mjs';
 // 产品页各语言用的字体子集；希伯来语没有自带子集，用系统字体。
 const productFont = {en:'latin', de:'latin', fr:'latin', ar:'arabic', 'zh-Hant':'tc', 'zh-Hans':'sc', he:null, nl:'latin', sv:'latin', da:'latin', nb:'latin', fi:'latin'};
 const productLanguages = yawmanaLanguages.map(l => l.lang);
 import { initInvitePage, parseInviteFragment, inviteLink, playLink, platformOf, pageLanguage, METRICS_URL } from '../src/yawmana-invite.js';
 import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
+import { existsSync } from 'node:fs';
 import { content, partners, partnerNames, languages } from "../src/content.mjs";
 import { processCopy } from '../src/processes.mjs';
 import { growthContent } from '../src/growth-content.mjs';
@@ -282,6 +283,11 @@ assert(!webAnchor.hidden && playAnchor.hidden && webAnchor.href === `/yawmana/ap
   const doc = { ...fakeDocument, querySelector: sel => ({ '[data-invite-web]': w, '[data-invite-play]': pl }[sel] || null) };
   initInvitePage(doc, { ...fakeWindow, location: { ...fakeWindow.location, hash: validFragment }, navigator: { ...fakeWindow.navigator, userAgent: 'Linux; Android 15', maxTouchPoints: 5 } });
   assert(w.hidden && !pl.hidden, 'Android keeps Play and hides the web app'); }
+// 页面上没有网页版按钮时，iPhone 上的 Play 按钮不能被隐藏。
+{ const pl = new FakeElement({ href: 'https://play.google.com/store/apps/details?id=ltd.elevencapital.yawmana' });
+  const doc = { ...fakeDocument, querySelector: sel => ({ '[data-invite-play]': pl }[sel] || null) };
+  initInvitePage(doc, { ...fakeWindow, location: { ...fakeWindow.location, hash: validFragment } });
+  assert(!pl.hidden, 'iPhone keeps Play when the page has no web join button'); }
 assert.equal(playLink('https://p/x?id=a&referrer=old', null), 'https://p/x?id=a');
 assert.deepEqual(['ios', 'ios', 'android', 'other'], [platformOf({ userAgent: 'iPad' }), platformOf({ userAgent: 'Macintosh', maxTouchPoints: 5 }), platformOf({ userAgent: 'Linux; Android 15' }), platformOf({ userAgent: 'Macintosh', maxTouchPoints: 0 })]);
 assert.deepEqual([pageLanguage('/yawmana/invite/'), pageLanguage('/zh-hans/yawmana/invite/'), pageLanguage('/xx/yawmana/invite/')], ['en', 'zh-hans', 'en']);
@@ -289,7 +295,14 @@ for (const {lang, path} of yawmanaInviteRoutes) {
   const html = await readFile(`dist${path}index.html`, 'utf8');
   assert(html.includes('<meta name="robots" content="noindex, nofollow">') && html.includes('<meta name="referrer" content="no-referrer">'));
   assert(html.includes('data-invite-open') && html.includes('data-invite-copy') && html.includes('disabled'));
-  assert(/<a class="invite-play invite-web" data-invite-web href="\/yawmana\/app\/" hidden>/.test(html), `Web join hidden by default: ${path}`);
+  if (webAppBuilt()) {
+    assert(html.includes('<a class="invite-play invite-web" data-invite-web href="/yawmana/app/" hidden>'), 'Web join hidden by default: ' + path);
+    assert(existsSync('dist/yawmana/app/index.html') && existsSync('dist/yawmana/app/sw.js'), 'Web join button needs the built web app and its service worker: ' + path);
+  } else {
+    assert(!html.includes('data-invite-web'), 'No web join button without a built web app: ' + path);
+    const play = html.split('<a ').find(part => part.includes('data-invite-play'));
+    assert(play && !play.split('>')[0].includes('hidden'), 'Play stays visible without a web app: ' + path);
+  }
   assert(html.includes('https://play.google.com/store/apps/details?id=ltd.elevencapital.yawmana'));
   for (const other of productLanguages) assert(html.includes(`data-invite-language href="${invitePath(other)}"`), `Invite language continuity: ${path}`);
   assert(html.includes(`<html lang="${lang}" dir="${directionOf(lang)}">`), `Invite reading direction: ${path}`);
@@ -329,3 +342,10 @@ for (const path of pages.keys()) assert(sitemap.includes(`<loc>https://elevencap
 console.log(
   `${pages.size} pages passed: translation completeness, routes, reading direction, language order, headings, fonts and assets.`,
 );
+
+// 登录转发路径 /__/auth/ 要允许同源嵌入（SAMEORIGIN），其余页面保持 DENY。
+{ const headers = JSON.parse(await readFile('vercel.json', 'utf8')).headers;
+  const frame = source => headers.find(h => h.source === source)?.headers.find(h => h.key === 'X-Frame-Options')?.value;
+  assert.equal(frame('/((?!__/auth/).*)'), 'DENY');
+  assert.equal(frame('/__/auth/(.*)'), 'SAMEORIGIN');
+  assert(!headers.some(h => h.source === '/(.*)'), 'No catch-all header rule may cover /__/auth/'); }
