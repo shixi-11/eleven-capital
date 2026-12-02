@@ -106,8 +106,16 @@
   ],
   "rewrites": [
     {
+      "source": "/__/auth/:name([^/]+)/",
+      "destination": "https://dariqo-87886.firebaseapp.com/__/auth/:name"
+    },
+    {
       "source": "/__/auth/:path*",
       "destination": "https://dariqo-87886.firebaseapp.com/__/auth/:path*"
+    },
+    {
+      "source": "/yawmana/api/companions/:path(.+)/",
+      "destination": "https://yawmanacompanions-pjrab2cb7a-ww.a.run.app/:path"
     },
     {
       "source": "/yawmana/api/companions/:path*",
