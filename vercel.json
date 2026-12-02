@@ -106,12 +106,12 @@
   ],
   "rewrites": [
     {
-      "source": "/__/auth/:name([^/]+)/",
+      "source": "/__/auth/:name([A-Za-z][A-Za-z0-9._-]*)/",
       "destination": "https://dariqo-87886.firebaseapp.com/__/auth/:name"
     },
     {
-      "source": "/__/auth/:path*",
-      "destination": "https://dariqo-87886.firebaseapp.com/__/auth/:path*"
+      "source": "/__/auth/:name([A-Za-z][A-Za-z0-9._-]*)",
+      "destination": "https://dariqo-87886.firebaseapp.com/__/auth/:name"
     },
     {
       "source": "/yawmana/api/companions/:path(.+)/",
