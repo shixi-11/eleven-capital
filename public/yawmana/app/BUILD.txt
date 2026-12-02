@@ -1,1 +1,1 @@
-yawmana-app 2da5ed8 web build 2026-12-03
+yawmana-app 2c6037c web build 2026-12-03
